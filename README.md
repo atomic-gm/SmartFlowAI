@@ -1,19 +1,20 @@
 # SmartFlow AI
 
-Adaptive traffic light control system powered by a fine-tuned **YOLO26s** 6-class vehicle detector, **SUMO** (Simulation of Urban MObility) traffic simulation, and **tabular Q-Learning**, complete with **Flask** and **Streamlit** dashboards.
+Adaptive traffic light control system powered by a fine-tuned **YOLO26s** 6-class vehicle detector, **SUMO** (Simulation of Urban MObility) traffic simulation, and **tabular Q-Learning**, with a **Flask** web dashboard.
+
+- **Course / Assessment:** COMP6065001 — Artificial Intelligence (AOL Final Presentation, 2026–2027 / Semester 3, School of Computer Science, BINUS University)[cite: 7]
+- **Focus Area:** SDG #11 — Sustainable Cities and Communities (*Traffic congestion in major cities*)[cite: 7]
 
 ## Key Features
 
-- **6-Class Traffic Detection (YOLO26s @ 1024px):** Detects `vehicle`, `bus`, `bicycle`, `engine`, `truck`, and `tricycle` across intersection-level and aerial drone perspectives (`~54–58 FPS` on RTX 4050 Laptop GPU).
-- **CV-to-SUMO Calibration Pipeline:** Converts multi-camera YOLO detections (`cam_north`, `cam_east`, `cam_south`, `cam_west`) into calibrated SUMO route files (`sumo_realistic/calibrated_traffic.rou.xml`) and annotated camera feeds.
-- **Reinforcement Learning Control:** Compares Fixed-Time signal control against a tabular Q-Learning agent in both classic (`sumo/`) and CV-calibrated 300-second realistic (`sumo_realistic/`) SUMO simulations.
-- **Dual Interfaces:**
-  - **Flask Web Dashboard (`app.py`):** Displays annotated camera feeds, simulation controls, and benchmark results.
-  - **Streamlit Inspector (`streamlit_app.py`):** Interactive image tester with adjustable confidence threshold across dataset sources.
+- **6-Class Traffic Detection (YOLO26s @ 1024px):** Detects `vehicle`, `bus`, `bicycle`, `engine`, `truck`, and `tricycle` across intersection-level and aerial drone perspectives (~54–58 FPS on RTX 4050 Laptop GPU).
+- **CV-to-SUMO Calibration Pipeline:** Converts multi-camera YOLO detections (`cam_north`, `cam_east`, `cam_south`, `cam_west`) into calibrated SUMO route files (`simulations/realistic/calibrated_traffic.rou.xml`) and annotated camera feeds (`app/static/yolo_feeds/`).
+- **Reinforcement Learning Control:** Compares Fixed-Time signal control (30s/30s) against a tabular Q-Learning agent in both classic (`simulations/classic/`) and CV-calibrated 300-second realistic (`simulations/realistic/`) SUMO simulations.
+- **Flask Web Dashboard (`app/app.py`):** Displays annotated camera feeds, training/simulation controls, Q-table decision logs, and benchmark results.
 
 ## Class Mapping (Final Model)
 
-Final checkpoint: `runs/detect/train-6-6cls-1024/weights/best.pt` (9,467,502 parameters, 120 fused layers, 20.8 GFLOPs).
+Final checkpoint: `models/best.pt` (9,467,502 parameters, 120 fused layers, 20.8 GFLOPs).
 
 | ID | Class Name | Description |
 | :---: | :--- | :--- |
@@ -84,15 +85,15 @@ All experiments below used **YOLO26s** (with `train-3`, `train-4`, and `train-6-
 
 ### Evaluation Visuals
 
-![Training curves](runs/detect/train-6-6cls-1024/results.png)
+![Training curves](docs/eval/training/results.png)
 
 | IF5K `test` Normalized Confusion Matrix | Drone `val` Normalized Confusion Matrix |
 | :---: | :---: |
-| ![IF5K test confusion matrix](runs/detect/test_if5k_6cls_t6/confusion_matrix_normalized.png) | ![Drone val confusion matrix](runs/detect/val_drone_6cls_t6/confusion_matrix_normalized.png) |
+| ![IF5K test confusion matrix](docs/eval/if5k_test/confusion_matrix_normalized.png) | ![Drone val confusion matrix](docs/eval/drone_val/confusion_matrix_normalized.png) |
 
 | Camera North | Camera East | Camera South | Camera West |
 | :---: | :---: | :---: | :---: |
-| ![North](static/yolo_feeds/cam_north.jpg) | ![East](static/yolo_feeds/cam_east.jpg) | ![South](static/yolo_feeds/cam_south.jpg) | ![West](static/yolo_feeds/cam_west.jpg) |
+| ![North](app/static/yolo_feeds/cam_north.jpg) | ![East](app/static/yolo_feeds/cam_east.jpg) | ![South](app/static/yolo_feeds/cam_south.jpg) | ![West](app/static/yolo_feeds/cam_west.jpg) |
 
 ## Dataset Summary & Limitations
 
@@ -111,34 +112,36 @@ Raw datasets are excluded from this repository via `.gitignore`.
 
 ```text
 SmartFlowAI/
-├── app.py                              # Flask web dashboard server
-├── streamlit_app.py                    # Streamlit YOLO interactive tester
-├── yolo_to_sumo_generator.py           # YOLO inference -> SUMO route & camera feeds
-├── realistic_cv_sumo_runner.py         # 300s realistic CV-calibrated SUMO benchmark
-├── train_and_compare.py                # Tabular Q-Learning training & comparison
-├── q_learning_agent.py                 # Q-Learning agent implementation
-├── run_demo.py                         # SUMO demo launcher
-├── prepare_smartflow_6cls.py           # Dataset builder (6-class + engine oversampling)
-├── requirements.txt                    # Python environment dependencies
+├── app/
+│   ├── app.py                          # Flask web dashboard server
+│   ├── html/
+│   │   └── index.html                  # Dashboard HTML template
+│   └── static/
+│       ├── css/dashboard.css           # Light neutral stylesheet
+│       ├── js/dashboard.js             # Chart.js & API logic
+│       └── yolo_feeds/                 # Annotated approach camera feeds
+├── docs/                               # Evaluation plots & documentation
 ├── models/
-│   ├── q_table.pkl
-│   └── q_table_realistic.pkl
+│   ├── best.pt                         # Final YOLO26s checkpoint (6 classes)
+│   ├── q_table.pkl                     # Classic tabular Q-table
+│   └── q_table_realistic.pkl           # Sublane Q-table
 ├── outputs/
 │   ├── results.json
 │   └── training_status.json
-├── runs/detect/
-│   ├── train-6-6cls-1024/              # Final weights (best.pt), args.yaml, results & plots
-│   ├── val_if5k_6cls_t6/               # IF5K val evaluation plots
-│   ├── val_drone_6cls_t6/              # Drone val evaluation plots
-│   └── test_if5k_6cls_t6/              # IF5K test evaluation plots
-├── static/
-│   ├── css/dashboard.css
-│   ├── js/dashboard.js
-│   └── yolo_feeds/                     # Sample annotated feeds (north/east/south/west)
-├── sumo/                               # Classic SUMO intersection & config files
-├── sumo_realistic/                     # CV-calibrated SUMO scenario & run summary
-└── templates/
-    └── index.html
+├── scripts/
+│   ├── prepare_smartflow_6cls.py       # Dataset builder (6-class + engine oversampling)
+│   └── run_demo.py                     # SUMO GUI demo launcher
+├── simulations/
+│   ├── classic/                        # Classic SUMO intersection & config files
+│   └── realistic/                      # CV-calibrated SUMO scenario & run summary
+├── src/
+│   ├── paths.py                        # Centralized path definitions
+│   ├── q_learning_agent.py             # Q-Learning agent implementation
+│   ├── realistic_cv_sumo_runner.py     # 300s realistic CV-calibrated SUMO benchmark
+│   ├── train_and_compare.py            # Tabular Q-Learning training & comparison
+│   └── yolo_to_sumo_generator.py       # YOLO inference -> SUMO route & camera feeds
+├── README.md
+└── requirements.txt
 ```
 
 ## Getting Started
@@ -166,7 +169,7 @@ pip install -r requirements.txt
 
 ### 3. External Datasets (Optional)
 
-The Flask dashboard includes pre-generated feeds (`static/yolo_feeds/`) and SUMO configs (`sumo_realistic/`), so you can inspect the dashboard without downloading datasets. To re-run dataset preparation, YOLO evaluation, or the Streamlit dataset picker, place the datasets under:
+The Flask dashboard includes pre-generated feeds (`app/static/yolo_feeds/`) and SUMO configs (`simulations/realistic/`), so you can inspect the dashboard without downloading datasets. To re-run dataset preparation or YOLO evaluation, place the datasets under:
 
 ```text
 datasets/
@@ -177,34 +180,50 @@ datasets/
 And rebuild the 6-class dataset with:
 
 ```bash
-python prepare_smartflow_6cls.py
+python scripts/prepare_smartflow_6cls.py
 ```
 
-### 4. Usage
+### 4. Step-by-Step Operating Guide
+
+Run all commands from the repository root (`SmartFlowAI/`) with `.venv` activated:
+
+1. **Start the Flask dashboard:**
+   ```bash
+   python app/app.py
+   ```
+   Open `http://127.0.0.1:7860` in your browser.
+2. **Train or evaluate tabular Q-Learning (700s classic benchmark):**
+   - Click **Train Q-learning (15 episodes)** to run headless SUMO training and update the convergence chart, KPI cards, and trajectory plots.
+   - Once **Model ready** appears, click **Run Q-learning GUI** or **Run fixed-time GUI (30s/30s)** to inspect either controller in SUMO GUI.
+   - Use **Reset model** to clear `models/q_table.pkl` and return to an untrained state.
+3. **Run YOLO26s calibration & 300s sublane benchmark:**
+   - Scroll to **Camera Calibration & Sublane Simulation**.
+   - Click **Run calibration & benchmark** to detect vehicles across the four approach frames, export `simulations/realistic/calibrated_traffic.rou.xml`, and compare Fixed-Time vs. YOLO26s + Q-learning.
+   - Click **Open in SUMO GUI** to watch the calibrated sublane simulation live.
+4. **Stop the server:** Press `Ctrl+C` in the terminal when finished.
+
+### 5. CLI Commands
 
 ```bash
 # Launch the Flask web dashboard
-python app.py
-
-# Launch the interactive Streamlit YOLO detector
-streamlit run streamlit_app.py
+python app/app.py
 
 # Regenerate annotated feeds and calibrated SUMO traffic routes
-python yolo_to_sumo_generator.py
+python src/yolo_to_sumo_generator.py
 
 # Run the realistic CV-calibrated SUMO benchmark (300s)
-python realistic_cv_sumo_runner.py
+python src/realistic_cv_sumo_runner.py
 
 # Train and compare tabular Q-Learning vs Fixed-Time control
-python train_and_compare.py
+python src/train_and_compare.py --no-gui
 
-# Launch the SUMO demo
-python run_demo.py
+# Launch the SUMO demo ('rl' or 'fixed')
+python scripts/run_demo.py rl
 ```
 
-### 5. Reproducing Validation (with datasets present)
+### 6. Reproducing Validation (with datasets present)
 
 ```bash
-yolo detect val model=runs/detect/train-6-6cls-1024/weights/best.pt data=datasets/smartflow_6cls/if5k_6cls.yaml imgsz=1024 split=test name=test_if5k_6cls_t6
-yolo detect val model=runs/detect/train-6-6cls-1024/weights/best.pt data=datasets/smartflow_6cls/drone_6cls.yaml imgsz=1024 name=val_drone_6cls_t6
+yolo detect val model=models/best.pt data=datasets/smartflow_6cls/if5k_6cls.yaml imgsz=1024 split=test name=test_if5k_6cls_t6
+yolo detect val model=models/best.pt data=datasets/smartflow_6cls/drone_6cls.yaml imgsz=1024 name=val_drone_6cls_t6
 ```

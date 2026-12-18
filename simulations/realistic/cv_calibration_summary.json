@@ -1,0 +1,93 @@
+{
+  "model_used": "models/best.pt",
+  "map50_score": "87.6%",
+  "metrics": {
+    "if5k_test_map50": "87.6%",
+    "drone_val_map50": "96.7%"
+  },
+  "tls_id": "C",
+  "incoming_edges": [
+    "E2C",
+    "N2C",
+    "S2C",
+    "W2C"
+  ],
+  "class_totals": {
+    "vehicle": 41,
+    "bus": 2,
+    "bicycle": 4,
+    "engine": 0,
+    "truck": 10,
+    "tricycle": 0
+  },
+  "class_proportions": {
+    "vehicle": 0.6916,
+    "bus": 0.0337,
+    "bicycle": 0.0675,
+    "engine": 0.0192,
+    "truck": 0.1687,
+    "tricycle": 0.0192
+  },
+  "directions": {
+    "North": {
+      "source_image": "0/seq3-drone_0000135.jpg",
+      "feed_url": "/static/yolo_feeds/cam_north.jpg",
+      "total_detected": 18,
+      "stop_line_queue": 4,
+      "calibrated_vph": 324,
+      "breakdown": {
+        "vehicle": 11,
+        "bus": 1,
+        "bicycle": 1,
+        "engine": 0,
+        "truck": 5,
+        "tricycle": 0
+      }
+    },
+    "South": {
+      "source_image": "1000/seq3-drone_0001671.jpg",
+      "feed_url": "/static/yolo_feeds/cam_south.jpg",
+      "total_detected": 12,
+      "stop_line_queue": 4,
+      "calibrated_vph": 216,
+      "breakdown": {
+        "vehicle": 7,
+        "bus": 1,
+        "bicycle": 3,
+        "engine": 0,
+        "truck": 1,
+        "tricycle": 0
+      }
+    },
+    "East": {
+      "source_image": "2000/seq3-drone_0002996.jpg",
+      "feed_url": "/static/yolo_feeds/cam_east.jpg",
+      "total_detected": 14,
+      "stop_line_queue": 5,
+      "calibrated_vph": 252,
+      "breakdown": {
+        "vehicle": 12,
+        "bus": 0,
+        "bicycle": 0,
+        "engine": 0,
+        "truck": 2,
+        "tricycle": 0
+      }
+    },
+    "West": {
+      "source_image": "3000/seq3-drone_0003091.jpg",
+      "feed_url": "/static/yolo_feeds/cam_west.jpg",
+      "total_detected": 13,
+      "stop_line_queue": 5,
+      "calibrated_vph": 234,
+      "breakdown": {
+        "vehicle": 11,
+        "bus": 0,
+        "bicycle": 0,
+        "engine": 0,
+        "truck": 2,
+        "tricycle": 0
+      }
+    }
+  }
+}

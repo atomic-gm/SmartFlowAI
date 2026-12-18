@@ -46,7 +46,6 @@ requests==2.34.2
 rpds-py==2026.9.1
 setuptools==78.1.0
 starlette==1.10.0
-streamlit==1.68.0
 sumolib==1.29.0
 sympy==1.14.0
 torch==2.11.0+cu128

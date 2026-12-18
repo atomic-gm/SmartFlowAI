@@ -7,48 +7,91 @@ let pollTimer = null;
 let latestResults = null;
 let activeTimelineMetric = "queue";
 
-Chart.defaults.font.family = "'IBM Plex Mono', monospace";
+Chart.defaults.font.family = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
 Chart.defaults.font.size = 11;
-Chart.defaults.color = "#52525b";
+Chart.defaults.color = "#64748b";
+
+const COLORS = {
+  rl: "#1f4e79",
+  rlFill: "rgba(31, 78, 121, 0.08)",
+  rlAlt: "#0f766e",
+  fixed: "#64748b",
+  fixedBar: "#cbd5e1",
+  fixedLight: "#94a3b8",
+  amber: "#b45309",
+  grid: "#e2e8f0"
+};
 
 function showBanner(msg, type = "") {
   const el = document.getElementById("statusBanner");
-  el.textContent = "> " + msg;
-  el.className = "banner-box mono " + type;
+  el.textContent = msg;
+  el.className = "banner-box " + type;
   el.style.display = "block";
 }
 
-function pctReduction(fixedVal, rlVal) {
-  if (!fixedVal || fixedVal === 0) return "0.0%";
-  const diff = ((fixedVal - rlVal) / fixedVal) * 100;
-  return diff >= 0 ? `-${diff.toFixed(1)}%` : `+${Math.abs(diff).toFixed(1)}%`;
+function hideBanner() {
+  const el = document.getElementById("statusBanner");
+  el.style.display = "none";
+}
+
+function formatDelta(fixedVal, rlVal) {
+  const f = Number(fixedVal);
+  const r = Number(rlVal);
+  if (!Number.isFinite(f) || !Number.isFinite(r) || f === 0) {
+    return { text: "0.0%", cls: "neutral" };
+  }
+  const diff = ((f - r) / f) * 100;
+  if (Math.abs(diff) < 0.05) {
+    return { text: "0.0%", cls: "neutral" };
+  }
+  if (diff > 0) {
+    return { text: `-${diff.toFixed(1)}%`, cls: "positive" };
+  }
+  return { text: `+${Math.abs(diff).toFixed(1)}%`, cls: "negative" };
+}
+
+function formatThroughputDelta(fixedVal, rlVal) {
+  const f = Number(fixedVal);
+  const r = Number(rlVal);
+  if (!Number.isFinite(f) || f === 0 || !Number.isFinite(r)) {
+    return { text: "—", cls: "neutral" };
+  }
+  if (r === f) {
+    return { text: "Matched", cls: "neutral" };
+  }
+  const diff = ((r - f) / f) * 100;
+  return diff > 0
+    ? { text: `+${diff.toFixed(1)}%`, cls: "positive" }
+    : { text: `${diff.toFixed(1)}%`, cls: "negative" };
 }
 
 function renderBlankSlate() {
   const blanks = [
-    { label: "Average Queue Length", sub: "Fixed: --" },
-    { label: "Average Waiting Time", sub: "Fixed: --" },
-    { label: "Maximum Waiting Time", sub: "Fixed: --" },
-    { label: "Intersection Throughput", sub: "Fixed: --" }
+    { label: "Average queue length", sub: "Fixed: —" },
+    { label: "Average waiting time", sub: "Fixed: —" },
+    { label: "Maximum waiting time", sub: "Fixed: —" },
+    { label: "Completed vehicles", sub: "Fixed: —" }
   ];
 
   document.getElementById("kpiGrid").innerHTML = blanks.map(k => `
     <div class="kpi-cell">
       <div class="kpi-title">${k.label}</div>
-      <div class="kpi-figure mono empty">--</div>
+      <div class="kpi-figure mono empty">—</div>
       <div class="kpi-compare mono">
         <span>${k.sub}</span>
-        <span class="delta-tag neutral">UNTRAINED</span>
+        <span class="delta-tag neutral">Untrained</span>
       </div>
     </div>
   `).join("");
 
-  document.getElementById("benchmarkTableBody").innerHTML = `
-    <tr><td style="font-family: 'IBM Plex Sans', sans-serif;">Average Queue Length</td><td class="num">--</td><td class="num">--</td><td class="num">--</td></tr>
-    <tr><td style="font-family: 'IBM Plex Sans', sans-serif;">Average Waiting Time</td><td class="num">--</td><td class="num">--</td><td class="num">--</td></tr>
-    <tr><td style="font-family: 'IBM Plex Sans', sans-serif;">Maximum Waiting Time</td><td class="num">--</td><td class="num">--</td><td class="num">--</td></tr>
-    <tr><td style="font-family: 'IBM Plex Sans', sans-serif;">Completed Vehicles</td><td class="num">--</td><td class="num">--</td><td class="num">--</td></tr>
-  `;
+  document.getElementById("benchmarkTableBody").innerHTML = blanks.map(k => `
+    <tr>
+      <td class="metric-name">${k.label}</td>
+      <td class="num">—</td>
+      <td class="num">—</td>
+      <td class="num delta-neutral">—</td>
+    </tr>
+  `).join("");
 
   renderComparisonChart(null, null);
   renderTimelineChart(null, null);
@@ -68,19 +111,19 @@ function renderComparisonChart(f, q) {
   comparisonChartInstance = new Chart(document.getElementById("comparisonChart"), {
     type: "bar",
     data: {
-      labels: ["Avg Queue (cars)", "Avg Wait (s)", "Max Wait (s)"],
+      labels: ["Avg queue (veh)", "Avg wait (s)", "Max wait (s)"],
       datasets: [
         {
-          label: "Fixed-Time (30s/30s)",
+          label: "Fixed-time (30s/30s)",
           data: fixedData,
-          backgroundColor: "#a1a1aa",
-          borderRadius: 1
+          backgroundColor: COLORS.fixedBar,
+          borderRadius: 3
         },
         {
-          label: "Q-Learning Adaptive",
+          label: "Q-learning",
           data: rlData,
-          backgroundColor: "#15803d",
-          borderRadius: 1
+          backgroundColor: COLORS.rl,
+          borderRadius: 3
         }
       ]
     },
@@ -89,7 +132,7 @@ function renderComparisonChart(f, q) {
       plugins: { legend: { position: "bottom" } },
       scales: {
         x: { grid: { display: false } },
-        y: { grid: { color: "#eceae3" }, beginAtZero: true }
+        y: { grid: { color: COLORS.grid }, beginAtZero: true }
       }
     }
   });
@@ -117,38 +160,38 @@ function renderLearningChart(hist, fixedBaseline) {
       labels,
       datasets: [
         {
-          label: "Q-Learning Avg Wait (s)",
+          label: "Q-learning avg wait (s)",
           data: waitSeries,
-          borderColor: "#18181b",
-          backgroundColor: "rgba(24, 24, 27, 0.06)",
+          borderColor: COLORS.rl,
+          backgroundColor: COLORS.rlFill,
           borderWidth: 2,
-          pointRadius: 3,
-          tension: 0.15,
+          pointRadius: 2.5,
+          tension: 0.18,
           fill: true
         },
         {
-          label: "Fixed-Time Avg Wait (s)",
+          label: "Fixed-time avg wait (s)",
           data: fixedWaitSeries,
-          borderColor: "#b91c1c",
-          borderWidth: 2,
-          borderDash: [6, 4],
+          borderColor: COLORS.fixed,
+          borderWidth: 1.5,
+          borderDash: [5, 4],
           pointRadius: 0,
           tension: 0
         },
         {
-          label: "Q-Learning Avg Queue (cars)",
+          label: "Q-learning avg queue (veh)",
           data: queueSeries,
-          borderColor: "#15803d",
+          borderColor: COLORS.rlAlt,
           borderWidth: 2,
-          pointRadius: 3,
-          tension: 0.15
+          pointRadius: 2.5,
+          tension: 0.18
         },
         {
-          label: "Fixed-Time Avg Queue (cars)",
+          label: "Fixed-time avg queue (veh)",
           data: fixedQueueSeries,
-          borderColor: "#71717a",
-          borderWidth: 1.8,
-          borderDash: [4, 4],
+          borderColor: COLORS.fixedLight,
+          borderWidth: 1.5,
+          borderDash: [3, 4],
           pointRadius: 0,
           tension: 0
         }
@@ -159,7 +202,7 @@ function renderLearningChart(hist, fixedBaseline) {
       plugins: { legend: { position: "bottom" } },
       scales: {
         x: { grid: { display: false } },
-        y: { grid: { color: "#eceae3" }, beginAtZero: true }
+        y: { grid: { color: COLORS.grid }, beginAtZero: true }
       }
     }
   });
@@ -179,13 +222,13 @@ function renderTimelineChart(fixedTimeline, rlTimeline) {
     ? rlTimeline.map(pt => pt[activeTimelineMetric])
     : labels.map(() => null);
 
-  const unitLabel = activeTimelineMetric === "queue" ? "Stopped Cars" : "Avg Wait (s)";
+  const unitLabel = activeTimelineMetric === "queue" ? "Queued vehicles" : "Avg wait (s)";
 
   if (timelineChartInstance) {
     timelineChartInstance.data.labels = labels;
-    timelineChartInstance.data.datasets[0].label = `Fixed-Time (30s/30s) — ${unitLabel}`;
+    timelineChartInstance.data.datasets[0].label = `Fixed-time (30s/30s) — ${unitLabel}`;
     timelineChartInstance.data.datasets[0].data = fixedSeries;
-    timelineChartInstance.data.datasets[1].label = `Q-Learning Adaptive — ${unitLabel}`;
+    timelineChartInstance.data.datasets[1].label = `Q-learning — ${unitLabel}`;
     timelineChartInstance.data.datasets[1].data = rlSeries;
     timelineChartInstance.update("none");
     return;
@@ -197,20 +240,19 @@ function renderTimelineChart(fixedTimeline, rlTimeline) {
       labels,
       datasets: [
         {
-          label: `Fixed-Time (30s/30s) — ${unitLabel}`,
+          label: `Fixed-time (30s/30s) — ${unitLabel}`,
           data: fixedSeries,
-          borderColor: "#b91c1c",
-          backgroundColor: "rgba(185, 28, 28, 0.06)",
-          borderWidth: 2,
-          pointRadius: 2,
-          tension: 0.2,
-          fill: true
+          borderColor: COLORS.fixed,
+          borderWidth: 1.8,
+          borderDash: [5, 4],
+          pointRadius: 1.5,
+          tension: 0.2
         },
         {
-          label: `Q-Learning Adaptive — ${unitLabel}`,
+          label: `Q-learning — ${unitLabel}`,
           data: rlSeries,
-          borderColor: "#15803d",
-          backgroundColor: "rgba(21, 128, 61, 0.08)",
+          borderColor: COLORS.rl,
+          backgroundColor: COLORS.rlFill,
           borderWidth: 2,
           pointRadius: 2,
           tension: 0.2,
@@ -223,7 +265,7 @@ function renderTimelineChart(fixedTimeline, rlTimeline) {
       plugins: { legend: { position: "bottom" } },
       scales: {
         x: { grid: { display: false } },
-        y: { grid: { color: "#eceae3" }, beginAtZero: true }
+        y: { grid: { color: COLORS.grid }, beginAtZero: true }
       }
     }
   });
@@ -243,31 +285,16 @@ function applyTrainedResults(rl) {
   const f = rl.fixed_time;
   const q = rl.q_learning;
 
+  const qDelta = formatDelta(f.avg_queue, q.avg_queue);
+  const wDelta = formatDelta(f.avg_wait, q.avg_wait);
+  const mDelta = formatDelta(f.max_wait, q.max_wait);
+  const tDelta = formatThroughputDelta(f.throughput, q.throughput);
+
   const kpis = [
-    {
-      label: "Average Queue Length",
-      val: `${q.avg_queue} cars`,
-      fixed: `Fixed: ${f.avg_queue} cars`,
-      delta: pctReduction(f.avg_queue, q.avg_queue)
-    },
-    {
-      label: "Average Waiting Time",
-      val: `${q.avg_wait} s`,
-      fixed: `Fixed: ${f.avg_wait} s`,
-      delta: pctReduction(f.avg_wait, q.avg_wait)
-    },
-    {
-      label: "Maximum Waiting Time",
-      val: `${q.max_wait} s`,
-      fixed: `Fixed: ${f.max_wait} s`,
-      delta: pctReduction(f.max_wait, q.max_wait)
-    },
-    {
-      label: "Intersection Throughput",
-      val: `${q.throughput} veh`,
-      fixed: `Fixed: ${f.throughput} veh`,
-      delta: "100% Served"
-    }
+    { label: "Average queue length", val: `${q.avg_queue} veh`, fixed: `Fixed: ${f.avg_queue}`, delta: qDelta },
+    { label: "Average waiting time", val: `${q.avg_wait} s`, fixed: `Fixed: ${f.avg_wait} s`, delta: wDelta },
+    { label: "Maximum waiting time", val: `${q.max_wait} s`, fixed: `Fixed: ${f.max_wait} s`, delta: mDelta },
+    { label: "Completed vehicles", val: `${q.throughput} veh`, fixed: `Fixed: ${f.throughput}`, delta: tDelta }
   ];
 
   document.getElementById("kpiGrid").innerHTML = kpis.map(k => `
@@ -276,35 +303,35 @@ function applyTrainedResults(rl) {
       <div class="kpi-figure mono">${k.val}</div>
       <div class="kpi-compare mono">
         <span>${k.fixed}</span>
-        <span class="delta-tag">${k.delta}</span>
+        <span class="delta-tag ${k.delta.cls}">${k.delta.text}</span>
       </div>
     </div>
   `).join("");
 
   document.getElementById("benchmarkTableBody").innerHTML = `
     <tr>
-      <td style="font-family: 'IBM Plex Sans', sans-serif;">Average Queue Length</td>
-      <td class="num">${f.avg_queue} cars</td>
-      <td class="num"><strong>${q.avg_queue} cars</strong></td>
-      <td class="num" style="color: var(--signal-green); font-weight: 600;">${pctReduction(f.avg_queue, q.avg_queue)}</td>
+      <td class="metric-name">Average queue length</td>
+      <td class="num">${f.avg_queue} veh</td>
+      <td class="num"><strong>${q.avg_queue} veh</strong></td>
+      <td class="num delta-${qDelta.cls}">${qDelta.text}</td>
     </tr>
     <tr>
-      <td style="font-family: 'IBM Plex Sans', sans-serif;">Average Waiting Time</td>
+      <td class="metric-name">Average waiting time</td>
       <td class="num">${f.avg_wait} s</td>
       <td class="num"><strong>${q.avg_wait} s</strong></td>
-      <td class="num" style="color: var(--signal-green); font-weight: 600;">${pctReduction(f.avg_wait, q.avg_wait)}</td>
+      <td class="num delta-${wDelta.cls}">${wDelta.text}</td>
     </tr>
     <tr>
-      <td style="font-family: 'IBM Plex Sans', sans-serif;">Maximum Waiting Time</td>
+      <td class="metric-name">Maximum waiting time</td>
       <td class="num">${f.max_wait} s</td>
       <td class="num"><strong>${q.max_wait} s</strong></td>
-      <td class="num" style="color: var(--signal-green); font-weight: 600;">${pctReduction(f.max_wait, q.max_wait)}</td>
+      <td class="num delta-${mDelta.cls}">${mDelta.text}</td>
     </tr>
     <tr>
-      <td style="font-family: 'IBM Plex Sans', sans-serif;">Completed Vehicles</td>
+      <td class="metric-name">Completed vehicles</td>
       <td class="num">${f.throughput} veh</td>
       <td class="num"><strong>${q.throughput} veh</strong></td>
-      <td class="num">0.0%</td>
+      <td class="num delta-${tDelta.cls}">${tDelta.text}</td>
     </tr>
   `;
 
@@ -313,11 +340,64 @@ function applyTrainedResults(rl) {
   renderTimelineChart(f.timeline, q.timeline);
 }
 
+function renderCalibrationCards(calib, cacheBust = false) {
+  if (!calib || typeof calib !== "object") return;
+  const dirsObj = calib.directions || calib.cameras || calib;
+  const dirs = ["North", "South", "East", "West"];
+  const hasAny = dirs.some(d => dirsObj[d] || dirsObj[d.toLowerCase()] || dirsObj[d.toUpperCase()]);
+  if (!hasAny) return;
+
+  const metaEl = document.getElementById("cv-calibration-meta");
+  if (metaEl && calib.model_used) {
+    metaEl.textContent = `${calib.model_used} · 300s horizon`;
+  }
+
+  const camGrid = document.getElementById("yolo-camera-grid");
+  const query = cacheBust ? `?t=${Date.now()}` : "";
+
+  camGrid.innerHTML = dirs.map(dir => {
+    const info = dirsObj[dir] || dirsObj[dir.toLowerCase()] || dirsObj[dir.toUpperCase()] || {};
+    const b = info.breakdown || info.counts || info.vehicle_counts || {};
+    const breakdownEntries = Object.entries(b).filter(([, val]) => Number(val) > 0);
+    const sumFromBreakdown = breakdownEntries.reduce((acc, [, val]) => acc + Number(val), 0);
+
+    const rawTotal = Number(info.total_detected ?? info.total_vehicles ?? info.total ?? info.count ?? 0);
+    const totalCount = rawTotal > 0 ? rawTotal : sumFromBreakdown;
+
+    const rawQueue = Number(info.stop_line_queue ?? info.stop_line_count ?? info.queue_count ?? info.roi_count ?? info.queue ?? 0);
+    const stopLineCount = rawQueue > 0 ? rawQueue : totalCount;
+
+    const vphText = info.calibrated_vph ? ` · ${info.calibrated_vph} veh/h` : "";
+    const breakdownText = breakdownEntries.length > 0
+      ? breakdownEntries.map(([cls, count]) => `${cls}: ${count}`).join(" · ")
+      : "No vehicles detected";
+    const feedUrl = info.feed_url || `/static/yolo_feeds/cam_${dir.toLowerCase()}.jpg`;
+
+    return `
+      <div class="cam-card">
+        <div class="cam-card-head">
+          <strong>${dir}</strong>
+          <span class="delta-tag neutral mono">${totalCount} veh</span>
+        </div>
+        <img src="${feedUrl}${query}" alt="${dir} approach detections" />
+        <div class="cam-card-body mono">
+          <div>${breakdownText}</div>
+          <div class="cam-card-sub">Stop-line queue: ${stopLineCount}${vphText}</div>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
 async function refreshDashboard() {
   const res = await fetch("/api/dashboard-data");
   const data = await res.json();
   const rl = data.rl_results;
   const st = data.training_status || { status: "idle" };
+
+  if (data.cv_calibration) {
+    renderCalibrationCards(data.cv_calibration, false);
+  }
 
   const btnTrain = document.getElementById("btnTrain");
   const btnRunRl = document.getElementById("btnRunRl");
@@ -328,12 +408,12 @@ async function refreshDashboard() {
 
   if (st.status === "running") {
     statusDot.className = "status-dot";
-    statusText.textContent = `TRAINING (${st.current_episode || 0}/${st.total_episodes || 15})`;
-    benchSub.textContent = "TRAINING IN PROGRESS • UPDATING LIVE EPISODES";
+    statusText.textContent = `Training (${st.current_episode || 0}/${st.total_episodes || 15})`;
+    benchSub.textContent = "Training in progress";
     btnTrain.disabled = true;
     btnRunRl.disabled = true;
     btnReset.disabled = true;
-    showBanner(st.message || "Training Q-Learning agent...", "active-train");
+    showBanner(st.message || "Training Q-learning agent...", "active-train");
     renderLearningChart(st.partial_history || [], st.fixed_baseline || null);
     startPolling();
     return;
@@ -345,23 +425,25 @@ async function refreshDashboard() {
 
   if (rl && data.has_model) {
     statusDot.className = "status-dot ready";
-    statusText.textContent = "Q-TABLE LOADED // READY";
-    benchSub.textContent = "BASELINE: 30S FIXED CYCLE VS. TRAINED Q-TABLE (ε = 0.00)";
+    statusText.textContent = "Model ready";
+    benchSub.textContent = "30s/30s fixed cycle vs. greedy Q-table (ε = 0.00)";
     btnTrain.className = "";
-    btnTrain.textContent = "Retrain Q-Learning Agent";
+    btnTrain.textContent = "Retrain Q-learning";
     btnRunRl.className = "primary";
     btnRunRl.disabled = false;
     applyTrainedResults(rl);
     if (st.status === "completed") {
       showBanner(st.message, "done");
+    } else {
+      hideBanner();
     }
   } else {
     latestResults = null;
     statusDot.className = "status-dot";
-    statusText.textContent = "UNTRAINED // BLANK SLATE";
-    benchSub.textContent = "NO TRAINED Q-TABLE FOUND • TRAIN VIA WEB OR VS CODE";
+    statusText.textContent = "Untrained";
+    benchSub.textContent = "No trained Q-table found in models/q_table.pkl";
     btnTrain.className = "primary";
-    btnTrain.textContent = "Train Q-Learning Agent (15 Episodes)";
+    btnTrain.textContent = "Train Q-learning (15 episodes)";
     btnRunRl.className = "";
     btnRunRl.disabled = true;
     renderBlankSlate();
@@ -386,7 +468,7 @@ async function startTraining() {
   latestResults = null;
   renderBlankSlate();
   renderLearningChart([], null);
-  showBanner("Launching headless SUMO training pipeline...", "active-train");
+  showBanner("Starting headless SUMO training...", "active-train");
   const res = await fetch("/api/train", { method: "POST" });
   const data = await res.json();
   showBanner(data.message, "active-train");
@@ -397,22 +479,22 @@ async function resetModel() {
   const res = await fetch("/api/reset", { method: "POST" });
   const data = await res.json();
   if (res.ok) {
-    showBanner(data.message);
     await refreshDashboard();
+    showBanner(data.message);
   } else {
-    showBanner(data.message, "active-train");
+    showBanner(data.message, "error");
   }
 }
 
 async function launchSumo(mode) {
-  showBanner("Starting SUMO GUI process. Check the Windows taskbar if the window opens behind the browser.");
+  showBanner("Launching SUMO GUI window...");
   const res = await fetch("/api/launch-sumo", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ mode })
   });
   const data = await res.json();
-  showBanner(data.message, res.ok ? "done" : "active-train");
+  showBanner(data.message, res.ok ? "done" : "error");
 }
 
 function renderRealisticComparisonChart(f, r) {
@@ -425,8 +507,8 @@ function renderRealisticComparisonChart(f, r) {
 
   const hasMax = typeof fMax === "number" && typeof rMax === "number";
   const labels = hasMax
-    ? ["Avg Queue (veh)", "Avg Wait (s)", "Max Wait (s)"]
-    : ["Avg Queue (veh)", "Avg Wait (s)"];
+    ? ["Avg queue (veh)", "Avg wait (s)", "Max wait (s)"]
+    : ["Avg queue (veh)", "Avg wait (s)"];
   const fixedData = hasMax ? [fQueue, fWait, fMax] : [fQueue, fWait];
   const rlData = hasMax ? [rQueue, rWait, rMax] : [rQueue, rWait];
 
@@ -444,16 +526,16 @@ function renderRealisticComparisonChart(f, r) {
       labels,
       datasets: [
         {
-          label: "Fixed-Time (30s/30s)",
+          label: "Fixed-time (30s/30s)",
           data: fixedData,
-          backgroundColor: "#a1a1aa",
-          borderRadius: 1
+          backgroundColor: COLORS.fixedBar,
+          borderRadius: 3
         },
         {
-          label: "YOLO26s + Q-Learning",
+          label: "YOLO26s + Q-learning",
           data: rlData,
-          backgroundColor: "#15803d",
-          borderRadius: 1
+          backgroundColor: COLORS.rl,
+          borderRadius: 3
         }
       ]
     },
@@ -462,7 +544,7 @@ function renderRealisticComparisonChart(f, r) {
       plugins: { legend: { position: "bottom" } },
       scales: {
         x: { grid: { display: false } },
-        y: { grid: { color: "#eceae3" }, beginAtZero: true }
+        y: { grid: { color: COLORS.grid }, beginAtZero: true }
       }
     }
   });
@@ -478,10 +560,9 @@ function renderRealisticTrajectoryChart(f, r, logs) {
   const titleEl = document.getElementById("realisticTrajectoryTitle");
   const subEl = document.getElementById("realisticTrajectorySub");
 
-  // Mode 1: Jika backend menyediakan array timeline Fixed vs RL
   if (f.timeline && f.timeline.length && r.timeline && r.timeline.length) {
-    titleEl.textContent = "Trajektori Antrean Simulasi (300s)";
-    subEl.textContent = "FIXED-TIME VS. YOLO + Q-LEARNING";
+    titleEl.textContent = "Queue trajectory (300s)";
+    subEl.textContent = "Fixed-time vs. YOLO26s + RL";
 
     realisticTrajectoryChartInstance = new Chart(ctx, {
       type: "line",
@@ -489,20 +570,19 @@ function renderRealisticTrajectoryChart(f, r, logs) {
         labels: f.timeline.map(pt => `${pt.time}s`),
         datasets: [
           {
-            label: "Fixed-Time (30s/30s) — Antrean",
+            label: "Fixed-time (30s/30s)",
             data: f.timeline.map(pt => pt.queue),
-            borderColor: "#b91c1c",
-            backgroundColor: "rgba(185, 28, 28, 0.06)",
-            borderWidth: 2,
-            pointRadius: 2,
-            tension: 0.2,
-            fill: true
+            borderColor: COLORS.fixed,
+            borderWidth: 1.8,
+            borderDash: [5, 4],
+            pointRadius: 1.5,
+            tension: 0.2
           },
           {
-            label: "YOLO + Q-Learning — Antrean",
+            label: "YOLO26s + Q-learning",
             data: r.timeline.map(pt => pt.queue),
-            borderColor: "#15803d",
-            backgroundColor: "rgba(21, 128, 61, 0.08)",
+            borderColor: COLORS.rl,
+            backgroundColor: COLORS.rlFill,
             borderWidth: 2,
             pointRadius: 2,
             tension: 0.2,
@@ -515,18 +595,17 @@ function renderRealisticTrajectoryChart(f, r, logs) {
         plugins: { legend: { position: "bottom" } },
         scales: {
           x: { grid: { display: false } },
-          y: { grid: { color: "#eceae3" }, beginAtZero: true }
+          y: { grid: { color: COLORS.grid }, beginAtZero: true }
         }
       }
     });
     return;
   }
 
-  // Mode 2: Plot langsung dari log evaluasi Q-Table tiap 10 detik
-  titleEl.textContent = "Dinamika Keputusan Q-Table & Kepadatan (300s)";
-  subEl.textContent = "Q(KEEP) VS Q(SWITCH) • SKOR KEPADATAN 4 JALUR";
+  titleEl.textContent = "Q-value & congestion trace (300s)";
+  subEl.textContent = "Q(Keep) vs. Q(Switch) and congestion sum";
 
-  const labels = (logs || []).map(item => `${item.time ?? item.second ?? item.step ?? "--"}s`);
+  const labels = (logs || []).map(item => `${item.time ?? item.second ?? item.step ?? "—"}s`);
   const qKeepSeries = (logs || []).map(item => Number(item.q_keep ?? 0));
   const qSwitchSeries = (logs || []).map(item => Number(item.q_switch ?? 0));
   const congestionSeries = (logs || []).map(item => {
@@ -542,30 +621,30 @@ function renderRealisticTrajectoryChart(f, r, logs) {
       labels,
       datasets: [
         {
-          label: "Q(Keep Phase)",
+          label: "Q(Keep phase)",
           data: qKeepSeries,
-          borderColor: "#15803d",
+          borderColor: COLORS.rl,
           borderWidth: 2,
           pointRadius: 2,
           tension: 0.2,
           yAxisID: "y"
         },
         {
-          label: "Q(Switch Phase)",
+          label: "Q(Switch phase)",
           data: qSwitchSeries,
-          borderColor: "#b45309",
-          borderWidth: 2,
+          borderColor: COLORS.amber,
+          borderWidth: 1.8,
           borderDash: [5, 3],
           pointRadius: 2,
           tension: 0.2,
           yAxisID: "y"
         },
         {
-          label: "Total Level Kepadatan (N+S+E+W)",
+          label: "Congestion level (N+S+E+W)",
           data: congestionSeries,
-          borderColor: "#71717a",
-          backgroundColor: "rgba(113, 113, 122, 0.12)",
-          borderWidth: 1.5,
+          borderColor: COLORS.fixedLight,
+          backgroundColor: "rgba(148, 163, 184, 0.14)",
+          borderWidth: 1.2,
           pointRadius: 0,
           tension: 0.2,
           fill: true,
@@ -581,8 +660,8 @@ function renderRealisticTrajectoryChart(f, r, logs) {
         y: {
           type: "linear",
           position: "left",
-          grid: { color: "#eceae3" },
-          title: { display: true, text: "Q-Value" }
+          grid: { color: COLORS.grid },
+          title: { display: true, text: "Q-value" }
         },
         y1: {
           type: "linear",
@@ -590,7 +669,7 @@ function renderRealisticTrajectoryChart(f, r, logs) {
           grid: { drawOnChartArea: false },
           beginAtZero: true,
           suggestedMax: 8,
-          title: { display: true, text: "Skor Kepadatan (0–8)" }
+          title: { display: true, text: "Congestion score" }
         }
       }
     }
@@ -605,10 +684,10 @@ async function runRealisticBenchmark(openGui) {
   btnH.disabled = true;
   btnG.disabled = true;
   banner.style.display = "block";
-  banner.className = "banner-box mono active-train";
+  banner.className = "banner-box active-train";
   banner.textContent = openGui
-    ? "> Tahap 1/2: Menjalankan YOLO train-3 pada 4 gambar persimpangan & membuka jendela SUMO-GUI..."
-    : "> Sedang berjalan: YOLO train-3 mendeteksi kendaraan nyata & mensimulasikan 300 detik Fixed-Time vs Q-Learning di SUMO...";
+    ? "Running YOLO26s calibration on four frames and opening SUMO GUI..."
+    : "Running YOLO26s calibration and 300s fixed-time vs. Q-learning comparison...";
 
   try {
     const resp = await fetch("/api/run-realistic-sumo", {
@@ -619,7 +698,7 @@ async function runRealisticBenchmark(openGui) {
     const data = await resp.json();
 
     if (!resp.ok) {
-      throw new Error(data.error || data.message || "Gagal menjalankan simulasi SUMO.");
+      throw new Error(data.error || data.message || "Failed to run SUMO benchmark.");
     }
 
     const calib = data.calibration
@@ -627,47 +706,9 @@ async function runRealisticBenchmark(openGui) {
       || (data.rl && data.rl.cv_calibration)
       || (data.rl_results && data.rl_results.cv_calibration)
       || {};
-    const dirsObj = calib.directions || calib.cameras || calib;
 
-    // 1. Render 4 Gambar Hasil Deteksi YOLO
-    const camGrid = document.getElementById("yolo-camera-grid");
-    camGrid.innerHTML = "";
-    const dirs = ["North", "South", "East", "West"];
-    const ts = Date.now();
+    renderCalibrationCards(calib, true);
 
-    dirs.forEach((dir) => {
-      const info = dirsObj[dir]
-        || dirsObj[dir.toLowerCase()]
-        || dirsObj[dir.toUpperCase()]
-        || {};
-      const b = info.breakdown || info.counts || info.vehicle_counts || {};
-
-      const breakdownEntries = Object.entries(b).filter(([, val]) => Number(val) > 0);
-      const sumFromBreakdown = breakdownEntries.reduce((acc, [, val]) => acc + Number(val), 0);
-
-      const rawTotal = Number(info.total_vehicles ?? info.total ?? info.count ?? 0);
-      const totalCount = rawTotal > 0 ? rawTotal : sumFromBreakdown;
-
-      const rawRoi = Number(info.stop_line_count ?? info.queue_count ?? info.roi_count ?? info.queue ?? 0);
-      const stopLineCount = rawRoi > 0 ? rawRoi : totalCount;
-
-      const breakdownText = breakdownEntries.length > 0
-        ? breakdownEntries.map(([cls, count]) => `${cls}: ${count}`).join(" • ")
-        : "Tidak ada kendaraan terdeteksi";
-
-      camGrid.innerHTML += `
-        <div class="cam-card">
-          <div class="cam-card-head mono">
-            <strong>CAM_${dir.toUpperCase()}</strong>
-            <span class="delta-tag">${totalCount} VEH (ROI: ${stopLineCount})</span>
-          </div>
-          <img src="/static/yolo_feeds/cam_${dir.toLowerCase()}.jpg?t=${ts}" alt="Deteksi YOLO ${dir}" />
-          <div class="cam-card-body mono">${breakdownText}</div>
-        </div>
-      `;
-    });
-
-    // 2. Render Perbandingan Metrik Realistis & Log Keputusan Q-Table
     const resultsPanel = document.getElementById("realistic-results-panel");
     const f = data.fixed_metrics || data.fixed || (data.results && data.results.fixed) || null;
     const r = data.rl_metrics || data.rl || (data.results && data.results.rl) || null;
@@ -679,73 +720,78 @@ async function runRealisticBenchmark(openGui) {
       const rWait = Number(r.avg_wait ?? r.avg_waiting_time_sec ?? 0);
       const fQueue = Number(f.avg_queue ?? f.avg_queue_length ?? 0);
       const rQueue = Number(r.avg_queue ?? r.avg_queue_length ?? 0);
-      const fMax = f.max_wait ?? f.max_waiting_time_sec ?? "--";
-      const rMax = r.max_wait ?? r.max_waiting_time_sec ?? "--";
+      const fMax = f.max_wait ?? f.max_waiting_time_sec;
+      const rMax = r.max_wait ?? r.max_waiting_time_sec;
       const fThru = Number(f.throughput ?? f.total_simulated_vehicles ?? 0);
       const rThru = Number(r.throughput ?? r.total_simulated_vehicles ?? 0);
 
-      const waitDelta = pctReduction(fWait, rWait);
-      const queueDelta = pctReduction(fQueue, rQueue);
-      const waitColor = rWait <= fWait ? "var(--signal-green)" : "var(--signal-red)";
-      const queueColor = rQueue <= fQueue ? "var(--signal-green)" : "var(--signal-red)";
+      const waitDelta = formatDelta(fWait, rWait);
+      const queueDelta = formatDelta(fQueue, rQueue);
+      const thruDelta = formatThroughputDelta(fThru, rThru);
 
-      const maxWaitRow = (typeof fMax === "number" && typeof rMax === "number")
-        ? `<tr>
-            <td style="font-family: 'IBM Plex Sans', sans-serif;">Maximum Waiting Time</td>
+      let maxWaitRow = "";
+      if (typeof fMax === "number" && typeof rMax === "number") {
+        const maxDelta = formatDelta(fMax, rMax);
+        maxWaitRow = `
+          <tr>
+            <td class="metric-name">Maximum waiting time</td>
             <td class="num">${fMax} s</td>
             <td class="num"><strong>${rMax} s</strong></td>
-            <td class="num" style="color: ${rMax <= fMax ? "var(--signal-green)" : "var(--signal-red)"}; font-weight: 600;">${pctReduction(fMax, rMax)}</td>
-          </tr>`
-        : "";
+            <td class="num delta-${maxDelta.cls}">${maxDelta.text}</td>
+          </tr>
+        `;
+      }
 
       document.getElementById("realistic-metrics-tbody").innerHTML = `
         <tr>
-          <td style="font-family: 'IBM Plex Sans', sans-serif;">Average Waiting Time</td>
+          <td class="metric-name">Average waiting time</td>
           <td class="num">${fWait} s</td>
           <td class="num"><strong>${rWait} s</strong></td>
-          <td class="num" style="color: ${waitColor}; font-weight: 600;">${waitDelta}</td>
+          <td class="num delta-${waitDelta.cls}">${waitDelta.text}</td>
         </tr>
         <tr>
-          <td style="font-family: 'IBM Plex Sans', sans-serif;">Average Queue Length</td>
+          <td class="metric-name">Average queue length</td>
           <td class="num">${fQueue} veh</td>
           <td class="num"><strong>${rQueue} veh</strong></td>
-          <td class="num" style="color: ${queueColor}; font-weight: 600;">${queueDelta}</td>
+          <td class="num delta-${queueDelta.cls}">${queueDelta.text}</td>
         </tr>
         ${maxWaitRow}
         <tr>
-          <td style="font-family: 'IBM Plex Sans', sans-serif;">Completed Vehicles</td>
+          <td class="metric-name">Completed vehicles</td>
           <td class="num">${fThru} veh</td>
           <td class="num"><strong>${rThru} veh</strong></td>
-          <td class="num">100% Served</td>
+          <td class="num delta-${thruDelta.cls}">${thruDelta.text}</td>
         </tr>
       `;
 
       const vTypes = calib.vehicle_mix || r.vehicle_types || r.simulated_vehicle_types || {};
       const vBox = document.getElementById("sim-vehicle-types-box");
-      const chips = Object.entries(vTypes).map(([k, v]) => `<span class="veh-chip">${k}: <strong>${v}</strong></span>`).join("");
-      vBox.innerHTML = chips ? `<span style="color: var(--ink-muted); font-size: 11px; align-self: center;">PROFIL ARUS:</span> ${chips}` : "";
+      const chips = Object.entries(vTypes)
+        .map(([k, v]) => `<span class="veh-chip">${k}: <strong>${v}</strong></span>`)
+        .join("");
+      vBox.innerHTML = chips ? `<span class="veh-chip-label">Vehicle mix:</span>${chips}` : "";
 
       const logs = r.decision_logs || data.decision_logs || [];
       const logBody = document.getElementById("decision-logs-tbody");
       if (logs.length > 0) {
         logBody.innerHTML = logs.map(item => {
-          const stateStr = Array.isArray(item.state) ? `(${item.state.join(",")})` : (item.state || "--");
-          const qKeep = item.q_keep !== undefined ? Number(item.q_keep).toFixed(2) : "--";
-          const qSwitch = item.q_switch !== undefined ? Number(item.q_switch).toFixed(2) : "--";
+          const stateStr = Array.isArray(item.state) ? `(${item.state.join(",")})` : (item.state || "—");
+          const qKeep = item.q_keep !== undefined ? Number(item.q_keep).toFixed(2) : "—";
+          const qSwitch = item.q_switch !== undefined ? Number(item.q_switch).toFixed(2) : "—";
           const isSwitch = item.action === 1 || String(item.action).toUpperCase().includes("SWITCH");
           return `
             <tr>
-              <td>${item.time ?? item.second ?? item.step ?? "--"}s</td>
+              <td>${item.time ?? item.second ?? item.step ?? "—"}s</td>
               <td>${stateStr}</td>
               <td class="num">${qKeep} / ${qSwitch}</td>
               <td class="num">
-                <span class="delta-tag ${isSwitch ? "amber" : ""}">${isSwitch ? "SWITCH" : "KEEP"}</span>
+                <span class="delta-tag ${isSwitch ? "amber" : "neutral"}">${isSwitch ? "Switch" : "Keep"}</span>
               </td>
             </tr>
           `;
         }).join("");
       } else {
-        logBody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--ink-muted);">Tidak ada log keputusan tercatat.</td></tr>`;
+        logBody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--ink-muted);">No decision logs recorded.</td></tr>`;
       }
 
       document.getElementById("realistic-charts-panel").style.display = "grid";
@@ -753,13 +799,13 @@ async function runRealisticBenchmark(openGui) {
       renderRealisticTrajectoryChart(f, r, logs);
     }
 
-    banner.className = "banner-box mono done";
+    banner.className = "banner-box done";
     banner.textContent = openGui
-      ? "> Selesai: 4 feed kamera YOLO berhasil dikalibrasi dan SUMO-GUI telah diluncurkan."
-      : "> Selesai: Kalibrasi YOLO train-3 dan simulasi perbandingan 300s SUMO berhasil dijalankan.";
+      ? "Calibration finished and SUMO GUI launched."
+      : "Calibration and 300s SUMO benchmark complete.";
   } catch (err) {
-    banner.className = "banner-box mono active-train";
-    banner.textContent = "> Error: " + err.message;
+    banner.className = "banner-box error";
+    banner.textContent = "Error: " + err.message;
   } finally {
     btnH.disabled = false;
     btnG.disabled = false;

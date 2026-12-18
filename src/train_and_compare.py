@@ -4,13 +4,18 @@ import random
 import time
 from pathlib import Path
 import traci
-from q_learning_agent import QLearningAgent
+import sys
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
-BASE_DIR = Path(__file__).resolve().parent
-SUMO_CFG = str(BASE_DIR / "sumo" / "intersection.sumocfg")
-Q_TABLE_PATH = BASE_DIR / "models" / "q_table.pkl"
-RESULTS_PATH = BASE_DIR / "outputs" / "results.json"
-STATUS_PATH = BASE_DIR / "outputs" / "training_status.json"
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from src.paths import CLASSIC_SUMOCFG, Q_TABLE_PATH, RESULTS_PATH, STATUS_PATH
+from src.q_learning_agent import QLearningAgent
+
+from src.q_learning_agent import QLearningAgent
+
+SUMO_CFG = str(CLASSIC_SUMOCFG)
 
 INBOUND_EDGES = ["N2C", "S2C", "E2C", "W2C"]
 MIN_GREEN = 10

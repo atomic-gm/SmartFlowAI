@@ -7,10 +7,24 @@ import traci
 import sumolib
 from ultralytics import YOLO
 
-MODEL_PATH = r"runs/detect/train-6-6cls-1024/weights/best.pt"
-TEST_IMAGES_DIR = r"datasets/Intersection-Flow-5K/images/test"
-STATIC_FEEDS_DIR = r"static/yolo_feeds"
-REALISTIC_DIR = r"sumo_realistic"
+import sys
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from src.paths import (
+    IF5K_TEST_DIR,
+    MODEL_PATH as _MODEL_PATH,
+    SIM_REALISTIC_DIR,
+    STATIC_FEEDS_DIR as _STATIC_FEEDS_DIR,
+)
+
+MODEL_PATH = str(_MODEL_PATH)
+TEST_IMAGES_DIR = str(IF5K_TEST_DIR)
+STATIC_FEEDS_DIR = str(_STATIC_FEEDS_DIR)
+REALISTIC_DIR = str(SIM_REALISTIC_DIR)
 ROUTE_OUTPUT = os.path.join(REALISTIC_DIR, "calibrated_traffic.rou.xml")
 SUMMARY_OUTPUT = os.path.join(REALISTIC_DIR, "cv_calibration_summary.json")
 
