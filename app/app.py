@@ -5,12 +5,25 @@ import sys
 from pathlib import Path
 from flask import Flask, jsonify, render_template, request
 
-app = Flask(__name__)
-BASE_DIR = Path(__file__).resolve().parent
-RESULTS_PATH = BASE_DIR / "outputs" / "results.json"
-STATUS_PATH = BASE_DIR / "outputs" / "training_status.json"
-Q_TABLE_PATH = BASE_DIR / "models" / "q_table.pkl"
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+from src.paths import Q_TABLE_PATH, RESULTS_PATH, STATIC_DIR, STATUS_PATH, TEMPLATES_DIR
 
+app = Flask(
+    __name__,
+    template_folder=str(TEMPLATES_DIR),
+    static_folder=str(STATIC_DIR),
+)
+
+from src.paths import (
+    Q_TABLE_PATH,
+    REALISTIC_SUMMARY_PATH,
+    RESULTS_PATH,
+    STATIC_DIR,
+    STATUS_PATH,
+    TEMPLATES_DIR,
+)
 
 def read_json(path, default=None):
     if path.exists():
@@ -28,12 +41,13 @@ def index():
 
 @app.route("/api/dashboard-data")
 def dashboard_data():
-    status_obj = read_json(STATUS_PATH, {"status": "idle", "message": "Untrained blank slate."})
+    status_obj = read_json(STATUS_PATH, {"status": "idle", "message": "Untrained."})
     return jsonify(
         {
             "rl_results": read_json(RESULTS_PATH),
             "has_model": Q_TABLE_PATH.exists(),
             "training_status": status_obj,
+            "cv_calibration": read_json(REALISTIC_SUMMARY_PATH),
         }
     )
 
@@ -66,8 +80,8 @@ def start_training():
     )
 
     subprocess.Popen(
-        [sys.executable, str(BASE_DIR / "train_and_compare.py"), "--no-gui"],
-        cwd=str(BASE_DIR),
+        [sys.executable, str(PROJECT_ROOT / "src" / "train_and_compare.py"), "--no-gui"],
+        cwd=str(PROJECT_ROOT),
     )
     return jsonify({"status": "ok", "message": "Started Q-Learning training (15 episodes)."})
 
@@ -101,7 +115,7 @@ def launch_sumo():
     if mode == "rl" and not Q_TABLE_PATH.exists():
         return jsonify({"status": "error", "message": "Train the Q-Learning agent first before launching the RL simulation."}), 400
 
-    subprocess.Popen([sys.executable, str(BASE_DIR / "run_demo.py"), mode], cwd=str(BASE_DIR))
+    subprocess.Popen([sys.executable, str(PROJECT_ROOT / "scripts" / "run_demo.py"), mode], cwd=str(PROJECT_ROOT))
     labels = {
         "rl": "Trained Q-Learning Adaptive Controller",
         "fixed": "Conventional Fixed-Time Controller (30s/30s)",
@@ -109,8 +123,8 @@ def launch_sumo():
     return jsonify({"status": "ok", "message": f"Launched SUMO GUI: {labels[mode]}"})
 
 # --- TAMBAHAN INTEGRASI YOLO + REALISTIC SUMO DIGITAL TWIN ---
-from yolo_to_sumo_generator import analyze_cctv_and_generate_routes
-from realistic_cv_sumo_runner import run_realistic_simulation
+from src.yolo_to_sumo_generator import analyze_cctv_and_generate_routes
+from src.realistic_cv_sumo_runner import run_realistic_simulation
 
 
 @app.route("/api/cv-calibrate", methods=["POST"])

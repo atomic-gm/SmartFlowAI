@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import shutil
 
-ROOT = Path(r"D:\CODE\SEM_3\SmartFlowAI")
+ROOT = Path(__file__).resolve().parents[1]
 IF5K_DIR = ROOT / "datasets" / "Intersection-Flow-5K"
 DATASET2_DIR = ROOT / "datasets" / "dataset-2"
 COCO_JSON = DATASET2_DIR / "drone-mscoco.json"

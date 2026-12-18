@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <configuration>
     <input>
-        <net-file value="../sumo/intersection.net.xml"/>
+        <net-file value="../classic/intersection.net.xml"/>
         <route-files value="calibrated_traffic.rou.xml"/>
     </input>
     <time>

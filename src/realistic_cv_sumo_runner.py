@@ -4,12 +4,28 @@ import pickle
 import random
 import sys
 import traci
-from yolo_to_sumo_generator import analyze_cctv_and_generate_routes
+from pathlib import Path
 
-SIMCFG_PATH = r"sumo_realistic/simulation.sumocfg"
-Q_TABLE_PATH = r"models/q_table.pkl"
-REALISTIC_Q_TABLE_PATH = r"models/q_table_realistic.pkl"
-RESULTS_PATH = r"sumo_realistic/last_realistic_run.json"
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from src.paths import (
+    Q_TABLE_PATH as _Q_TABLE_PATH,
+    REALISTIC_Q_TABLE_PATH as _REALISTIC_Q_TABLE_PATH,
+    REALISTIC_RESULTS_PATH,
+    REALISTIC_SUMOCFG,
+    REALISTIC_SUMMARY_PATH,
+)
+
+from src.yolo_to_sumo_generator import analyze_cctv_and_generate_routes
+
+SIMCFG_PATH = str(REALISTIC_SUMOCFG)
+Q_TABLE_PATH = str(_Q_TABLE_PATH)
+REALISTIC_Q_TABLE_PATH = str(_REALISTIC_Q_TABLE_PATH)
+RESULTS_PATH = str(REALISTIC_RESULTS_PATH)
+SUMMARY_PATH = str(REALISTIC_SUMMARY_PATH)
+
 
 
 def bucket_count(count: int) -> int:
@@ -149,12 +165,12 @@ def run_realistic_simulation(mode: str = "rl", use_gui: bool = False, recalibrat
     if os.name != "nt" and not os.environ.get("DISPLAY"):
         use_gui = False
 
-    if recalibrate or not os.path.exists("sumo_realistic/cv_calibration_summary.json"):
+    if recalibrate or not os.path.exists(SUMMARY_PATH):
         cv_summary = analyze_cctv_and_generate_routes()
     else:
-        with open("sumo_realistic/cv_calibration_summary.json", "r", encoding="utf-8") as f:
+        with open(SUMMARY_PATH, "r", encoding="utf-8") as f:
             cv_summary = json.load(f)
-
+            
     tls_id = cv_summary["tls_id"]
     edges = list(cv_summary["incoming_edges"])
     while len(edges) < 4:

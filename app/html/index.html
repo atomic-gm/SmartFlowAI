@@ -1,0 +1,197 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartFlow AI — Traffic Signal Control</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="masthead">
+      <div>
+        <div class="brand-line">SmartFlow AI</div>
+        <h1>Adaptive Traffic Signal Optimization</h1>
+        <p class="masthead-sub">Comparative evaluation of fixed-time scheduling and tabular Q-learning in SUMO, with YOLO26s camera calibration.</p>
+      </div>
+      <div class="status-readout">
+        <div class="status-pill">
+          <span class="status-dot" id="statusDot"></span>
+          <span id="systemStatus">Checking model state</span>
+        </div>
+        <div class="meta-detail mono">700s horizon · 162 states</div>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <div class="btn-group">
+        <button id="btnTrain" class="primary" onclick="startTraining()">
+          Train Q-learning (15 episodes)
+        </button>
+        <button id="btnRunRl" onclick="launchSumo('rl')" disabled>
+          Run Q-learning GUI
+        </button>
+        <button id="btnRunFixed" onclick="launchSumo('fixed')">
+          Run fixed-time GUI (30s/30s)
+        </button>
+        <button id="btnReset" onclick="resetModel()">
+          Reset model
+        </button>
+      </div>
+      <div class="toolbar-note mono">simulations/classic</div>
+    </div>
+
+    <div id="statusBanner" class="banner-box"></div>
+
+    <section>
+      <div class="section-head">
+        <h2>Tabular Q-Learning Benchmark</h2>
+        <span class="section-meta" id="benchmarkSubtitle">Untrained — run training to evaluate</span>
+      </div>
+
+      <div class="kpi-strip" id="kpiGrid"></div>
+
+      <div class="panel-single">
+        <div class="panel-header">
+          <h3>Training convergence (15 episodes)</h3>
+          <span class="panel-meta">Solid: Q-learning · Dashed: fixed-time baseline</span>
+        </div>
+        <canvas id="learningChart"></canvas>
+      </div>
+
+      <div class="panel-single">
+        <div class="panel-header">
+          <h3>700-second simulation trajectory</h3>
+          <div class="btn-group">
+            <button id="tabQueue" class="tab-btn active" onclick="switchTimelineMetric('queue')">Queue length</button>
+            <button id="tabWait" class="tab-btn" onclick="switchTimelineMetric('avg_wait')">Average wait</button>
+          </div>
+        </div>
+        <canvas id="timelineChart"></canvas>
+      </div>
+
+      <div class="panel-grid equal">
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Aggregate comparison</h3>
+            <span class="panel-meta">Lower is better</span>
+          </div>
+          <canvas id="comparisonChart"></canvas>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Measured outcomes</h3>
+            <span class="panel-meta">300-vehicle fixed demand</span>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Metric</th>
+                <th class="num">Fixed-time</th>
+                <th class="num">Q-learning</th>
+                <th class="num">Delta</th>
+              </tr>
+            </thead>
+            <tbody id="benchmarkTableBody" class="mono"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="cv-sumo-section">
+      <div class="section-head">
+        <h2>Camera Calibration &amp; Sublane Simulation</h2>
+        <span class="section-meta mono" id="cv-calibration-meta">YOLO26s · 300s horizon</span>
+      </div>
+
+      <div class="cv-toolbar">
+        <div class="cv-desc">
+          Detects vehicles across four approach frames to estimate arrival rates for 6 classes and 7 driver profiles in SUMO (0.8m lateral resolution).
+        </div>
+        <div class="btn-group">
+          <button onclick="runRealisticBenchmark(false)" id="btn-run-headless" class="primary">
+            Run calibration &amp; benchmark
+          </button>
+          <button onclick="runRealisticBenchmark(true)" id="btn-run-gui">
+            Open in SUMO GUI
+          </button>
+        </div>
+      </div>
+
+      <div id="cv-status-banner" class="banner-box"></div>
+
+      <div id="yolo-camera-grid" class="cam-grid">
+        <div class="cam-placeholder">
+          Run calibration to generate annotated approach feeds (<span class="mono">app/static/yolo_feeds/</span>) and compare fixed-time vs. Q-learning on the resulting demand.
+        </div>
+      </div>
+
+      <div id="realistic-results-panel" class="panel-grid equal" style="display: none;">
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Calibrated simulation outcomes (300s)</h3>
+            <span class="panel-meta">Heterogeneous sublane flow</span>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Metric</th>
+                <th class="num">Fixed-time</th>
+                <th class="num">YOLO26s + RL</th>
+                <th class="num">Delta</th>
+              </tr>
+            </thead>
+            <tbody id="realistic-metrics-tbody" class="mono"></tbody>
+          </table>
+          <div id="sim-vehicle-types-box" class="veh-chip-row mono"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Q-table decision log</h3>
+            <span class="panel-meta mono">State: (N, S, E, W, phase)</span>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>State</th>
+                  <th class="num">Q(Keep / Switch)</th>
+                  <th class="num">Action</th>
+                </tr>
+              </thead>
+              <tbody id="decision-logs-tbody" class="mono"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="realistic-charts-panel" class="panel-grid equal" style="display: none;">
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Calibrated comparison</h3>
+            <span class="panel-meta">Fixed-time vs. YOLO26s + RL</span>
+          </div>
+          <canvas id="realisticComparisonChart"></canvas>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h3 id="realisticTrajectoryTitle">Q-value &amp; congestion trace (300s)</h3>
+            <span class="panel-meta" id="realisticTrajectorySub">Q(Keep) vs. Q(Switch)</span>
+          </div>
+          <canvas id="realisticTrajectoryChart"></canvas>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</body>
+</html>

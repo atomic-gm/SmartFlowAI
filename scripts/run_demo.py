@@ -2,7 +2,12 @@
 import time
 from pathlib import Path
 import traci
-from q_learning_agent import QLearningAgent
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from src.paths import CLASSIC_SUMOCFG, Q_TABLE_PATH
+from src.q_learning_agent import QLearningAgent
 
 INBOUND_EDGES = ["N2C", "S2C", "E2C", "W2C"]
 MIN_GREEN = 10
@@ -59,11 +64,11 @@ def setup_four_phase_signal():
 
 def launch_gui_demo(mode="rl"):
     agent = QLearningAgent(epsilon=0.0)
-    q_table_path = Path("models/q_table.pkl")
+    q_table_path = Q_TABLE_PATH
     if q_table_path.exists():
         agent.load(str(q_table_path))
 
-    traci.start(["sumo-gui", "-c", "sumo/intersection.sumocfg", "--start", "--no-warnings", "--random"])
+    traci.start(["sumo-gui", "-c", "str(CLASSIC_SUMOCFG)", "--start", "--no-warnings", "--random"])
     setup_four_phase_signal()
 
     current_green = 0
