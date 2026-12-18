@@ -2,8 +2,8 @@
 
 Adaptive traffic light control system powered by a fine-tuned **YOLO26s** 6-class vehicle detector, **SUMO** (Simulation of Urban MObility) traffic simulation, and **tabular Q-Learning**, with a **Flask** web dashboard.
 
-- **Course / Assessment:** COMP6065001 — Artificial Intelligence (AOL Final Presentation, School of Computer Science, BINUS University)[cite: 7]
-- **Focus Area:** SDG #11 — Sustainable Cities and Communities (*Traffic congestion in major cities*)[cite: 7]
+- **Course / Assessment:** COMP6065001 — Artificial Intelligence (AOL Final Presentation, School of Computer Science, BINUS University)
+- **Focus Area:** SDG #11 — Sustainable Cities and Communities (*Traffic congestion in major cities*)
 
 ## Key Features
 
