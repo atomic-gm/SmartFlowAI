@@ -20,7 +20,7 @@ Final checkpoint: `models/best.pt` (9,467,502 parameters, 120 fused layers, 20.8
 | :---: | :--- | :--- |
 | `0` | `vehicle` | Cars, vans (in IF5K), and general passenger vehicles |
 | `1` | `bus` | Buses and public transit vehicles |
-| `2` | `bicycle` | Bicycles / two-wheelers without engine class |
+| `2` | `bicycle` | Motorcyles / two-wheelers |
 | `3` | `engine` | Motorized / engine-class vehicles (oversampled 3x in training) |
 | `4` | `truck` | Trucks (includes `van`/`lorry` merged in drone annotations) |
 | `5` | `tricycle` | Tricycles / three-wheeled vehicles |
