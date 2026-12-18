@@ -1,0 +1,201 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartFlow AI | Junction C Traffic Signal Telemetry</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="masthead">
+      <div>
+        <div class="meta-line mono">SMARTFLOW AI</div>
+        <h1>Adaptive Traffic Signal Optimization</h1>
+        <p class="masthead-sub">Comparative evaluation of fixed-time signal scheduling versus tabular Q-Learning control in SUMO.</p>
+      </div>
+      <div class="status-readout mono">
+        <div><span class="status-dot" id="statusDot"></span><span id="systemStatus">CHECKING MODEL STATE</span></div>
+        <div style="margin-top: 4px;">HORIZON: 700S • 162 STATES</div>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <div class="btn-group">
+        <button id="btnTrain" class="primary" onclick="startTraining()">
+          Train Q-Learning Agent (15 Episodes)
+        </button>
+        <button id="btnRunRl" onclick="launchSumo('rl')" disabled>
+          <svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor"><polygon points="2,1 11,6 2,11"/></svg>
+          Run Q-Learning Simulation
+        </button>
+        <button id="btnRunFixed" onclick="launchSumo('fixed')">
+          Run Fixed-Time Baseline (30s/30s)
+        </button>
+        <button id="btnReset" onclick="resetModel()">
+          Reset Model
+        </button>
+      </div>
+      <div class="toolbar-note mono">Syncs with VS Code CLI &amp; SUMO GUI</div>
+    </div>
+
+    <div id="statusBanner" class="banner-box mono"></div>
+
+    <div class="section-head">
+      <h2>Signal Controller Performance Benchmark</h2>
+      <span class="mono" id="benchmarkSubtitle">UNTRAINED BLANK SLATE • AWAITING TRAINING RUN</span>
+    </div>
+
+    <div class="kpi-strip" id="kpiGrid"></div>
+
+    <!-- Chart 1: 15-Episode Learning Curve vs Fixed-Time Baseline -->
+    <div class="panel-single">
+      <div class="panel-header">
+        <h3>Q-Learning Convergence vs. Fixed-Time Baseline (15 Episodes)</h3>
+        <span class="mono">SOLID: Q-LEARNING • DASHED: FIXED-TIME (30S/30S)</span>
+      </div>
+      <canvas id="learningChart"></canvas>
+    </div>
+
+    <!-- Chart 2: 700s Simulation Trajectory comparing Fixed-Time vs Q-Learning -->
+    <div class="panel-single">
+      <div class="panel-header">
+        <h3>700-Second Simulation Trajectory: Fixed-Time vs. Q-Learning</h3>
+        <div class="btn-group">
+          <button id="tabQueue" class="tab-btn active mono" onclick="switchTimelineMetric('queue')">Queue Length (cars)</button>
+          <button id="tabWait" class="tab-btn mono" onclick="switchTimelineMetric('avg_wait')">Cumulative Avg Wait (s)</button>
+        </div>
+      </div>
+      <canvas id="timelineChart"></canvas>
+    </div>
+
+    <!-- Bottom Row: Aggregate Bar Comparison & Data Table -->
+    <div class="panel-grid equal">
+      <div class="panel">
+        <div class="panel-header">
+          <h3>Aggregate Summary Comparison</h3>
+          <span class="mono">LOWER VALUES INDICATE LESS DELAY</span>
+        </div>
+        <canvas id="comparisonChart"></canvas>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h3>Measured Simulation Outcomes</h3>
+          <span class="mono">IDENTICAL 300-VEHICLE DEMAND</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Evaluation Metric</th>
+              <th class="num">Fixed-Time</th>
+              <th class="num">Q-Learning</th>
+              <th class="num">Delta</th>
+            </tr>
+          </thead>
+          <tbody id="benchmarkTableBody" class="mono"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- === SECTION: INTEGRASI COMPUTER VISION (YOLO train-3) + REALISTIC SUMO === -->
+    <section id="cv-sumo-digital-twin">
+      <div class="section-head">
+        <h2>Live Perception-to-SUMO Realistic Traffic Controller</h2>
+        <span class="mono">YOLO26S + SUMO SUBLANE DIGITAL TWIN</span>
+      </div>
+
+      <div class="cv-toolbar">
+        <div class="cv-desc">
+          Deteksi kamera nyata mengkalibrasi <strong>6 kelas kendaraan</strong> &amp; <strong>7 profil pengemudi</strong> (normal, agresif, motor sublane) di SUMO.
+        </div>
+        <div class="btn-group">
+          <button onclick="runRealisticBenchmark(false)" id="btn-run-headless" class="primary">
+            ▶ Jalankan YOLO + SUMO Benchmark
+          </button>
+          <button onclick="runRealisticBenchmark(true)" id="btn-run-gui" class="green">
+            Buka Live SUMO-GUI
+          </button>
+        </div>
+      </div>
+
+      <div id="cv-status-banner" class="banner-box mono"></div>
+
+      <!-- Grid 4 Kamera CCTV Hasil Deteksi YOLO -->
+      <div id="yolo-camera-grid" class="cam-grid">
+        <div class="cam-placeholder">
+          Klik <strong>"Jalankan YOLO + SUMO Benchmark"</strong> atau <strong>"Buka Live SUMO-GUI"</strong> untuk memproses 4 kamera persimpangan dengan YOLO <code class="mono">train-3</code> dan menjalankan simulasi SUMO realistis.
+        </div>
+      </div>
+
+      <!-- Hasil Perbandingan & Log Keputusan Q-Learning -->
+      <div id="realistic-results-panel" class="panel-grid equal" style="display: none;">
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Performa pada Arus Realistis SUMO (300s)</h3>
+            <span class="mono">SUBLANE 0.8M • HETEROGENEOUS FLOW</span>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Metrik Evaluasi</th>
+                <th class="num">Fixed-Time</th>
+                <th class="num">YOLO + Q-Learning</th>
+                <th class="num">Delta</th>
+              </tr>
+            </thead>
+            <tbody id="realistic-metrics-tbody" class="mono"></tbody>
+          </table>
+          <div id="sim-vehicle-types-box" class="veh-chip-row mono"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Log Keputusan Q-Table Real-Time</h3>
+            <span class="mono">STATE (N, S, E, W, PHASE)</span>
+          </div>
+          <div style="max-height: 250px; overflow-y: auto; border: 1px solid #eceae3;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Detik</th>
+                  <th>State (N,S,E,W,P)</th>
+                  <th class="num">Q(Keep / Switch)</th>
+                  <th class="num">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="decision-logs-tbody" class="mono"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Grafik Visualisasi Hasil YOLO + SUMO (Baris Baru Penuh) -->
+      <div id="realistic-charts-panel" class="panel-grid equal" style="display: none;">
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Perbandingan Visual Arus Realistis</h3>
+            <span class="mono">FIXED-TIME VS. YOLO + Q-LEARNING</span>
+          </div>
+          <canvas id="realisticComparisonChart"></canvas>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h3 id="realisticTrajectoryTitle">Dinamika Keputusan Q-Table &amp; Kepadatan (300s)</h3>
+            <span class="mono" id="realisticTrajectorySub">Q(KEEP) VS Q(SWITCH)</span>
+          </div>
+          <canvas id="realisticTrajectoryChart"></canvas>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</body>
+</html>
+  

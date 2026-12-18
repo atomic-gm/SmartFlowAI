@@ -1,0 +1,24 @@
+# Environment & cache
+.venv/
+__pycache__/
+*.pyc
+*.cache
+.env
+
+# Dataset & file audit sementara
+datasets/
+audit_smartflow.*
+prepare_drone_finetune.py
+
+# Simpan hanya hasil training & evaluasi final (tanpa last.pt)
+runs/*
+!runs/detect/
+runs/detect/*
+!runs/detect/train-6-6cls-1024/
+runs/detect/train-6-6cls-1024/weights/last.pt
+!runs/detect/val_if5k_6cls_t6/
+!runs/detect/val_drone_6cls_t6/
+!runs/detect/test_if5k_6cls_t6/
+
+# Arsip/ZIP lokal
+*.zip

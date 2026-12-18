@@ -1,0 +1,119 @@
+{
+  "status": "completed",
+  "message": "Training complete. Q-table and benchmark results saved.",
+  "current_episode": 15,
+  "total_episodes": 15,
+  "partial_history": [
+    {
+      "episode": 1,
+      "avg_queue": 2.15,
+      "avg_wait": 5.02,
+      "max_wait": 41.0,
+      "throughput": 300
+    },
+    {
+      "episode": 2,
+      "avg_queue": 1.92,
+      "avg_wait": 4.48,
+      "max_wait": 26.0,
+      "throughput": 300
+    },
+    {
+      "episode": 3,
+      "avg_queue": 1.89,
+      "avg_wait": 4.4,
+      "max_wait": 32.0,
+      "throughput": 300
+    },
+    {
+      "episode": 4,
+      "avg_queue": 1.53,
+      "avg_wait": 3.57,
+      "max_wait": 24.0,
+      "throughput": 300
+    },
+    {
+      "episode": 5,
+      "avg_queue": 1.55,
+      "avg_wait": 3.62,
+      "max_wait": 21.0,
+      "throughput": 300
+    },
+    {
+      "episode": 6,
+      "avg_queue": 1.59,
+      "avg_wait": 3.7,
+      "max_wait": 19.0,
+      "throughput": 300
+    },
+    {
+      "episode": 7,
+      "avg_queue": 1.66,
+      "avg_wait": 3.87,
+      "max_wait": 19.0,
+      "throughput": 300
+    },
+    {
+      "episode": 8,
+      "avg_queue": 1.39,
+      "avg_wait": 3.24,
+      "max_wait": 17.0,
+      "throughput": 300
+    },
+    {
+      "episode": 9,
+      "avg_queue": 1.53,
+      "avg_wait": 3.58,
+      "max_wait": 20.0,
+      "throughput": 300
+    },
+    {
+      "episode": 10,
+      "avg_queue": 1.49,
+      "avg_wait": 3.47,
+      "max_wait": 30.0,
+      "throughput": 300
+    },
+    {
+      "episode": 11,
+      "avg_queue": 1.43,
+      "avg_wait": 3.33,
+      "max_wait": 22.0,
+      "throughput": 300
+    },
+    {
+      "episode": 12,
+      "avg_queue": 1.37,
+      "avg_wait": 3.19,
+      "max_wait": 16.0,
+      "throughput": 300
+    },
+    {
+      "episode": 13,
+      "avg_queue": 1.41,
+      "avg_wait": 3.28,
+      "max_wait": 24.0,
+      "throughput": 300
+    },
+    {
+      "episode": 14,
+      "avg_queue": 1.35,
+      "avg_wait": 3.15,
+      "max_wait": 16.0,
+      "throughput": 300
+    },
+    {
+      "episode": 15,
+      "avg_queue": 1.4,
+      "avg_wait": 3.27,
+      "max_wait": 19.0,
+      "throughput": 300
+    }
+  ],
+  "fixed_baseline": {
+    "avg_queue": 3.6,
+    "avg_wait": 8.4,
+    "max_wait": 34.0,
+    "throughput": 300
+  }
+}
